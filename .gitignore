@@ -1,0 +1,11 @@
+/.vs
+/EmiliaProcessService/bin
+/EmiliaProcessService/obj
+/Infrastructure.BusinessLayer/bin
+/Infrastructure.BusinessLayer/obj
+/Infrastructure.DataAccessLayer/bin
+/Infrastructure.DataAccessLayer/obj
+/Infrastructure.Models/bin
+/Infrastructure.Models/obj
+/Infrastructure.Services/bin
+/Infrastructure.Services/obj
