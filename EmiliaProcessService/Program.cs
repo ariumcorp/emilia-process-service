@@ -20,16 +20,34 @@ builder.Services.Configure<DatabaseOptions>(opts =>
     opts.EmiliaDatabaseConnection = builder.Configuration.GetConnectionString("ConnectionStrings");
 });
 
+builder.Services.Configure<BlobStorageOptions>(
+    builder.Configuration.GetSection("BlobStorage"));
+
+builder.Services.Configure<SurveyReportOptions>(
+    builder.Configuration.GetSection("SurveyReport"));
+
+builder.Services.Configure<TranslationOptions>(
+    builder.Configuration.GetSection("Translations"));
+
 // Services
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient(TranslationService.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddSingleton<IDatabaseService, DatabaseService>();
+builder.Services.AddSingleton<IBlobStorageService, BlobStorageService>();
 builder.Services.AddSingleton<ISettingsService, SettingsService>();
 builder.Services.AddSingleton<IImagesServices, ImagesServices>();
+builder.Services.AddSingleton<IExcelServices, ExcelServices>();
+builder.Services.AddSingleton<ITranslationService, TranslationService>();
 
 // Repositories (Data Access Layer)
 builder.Services.AddTransient<ISystemConfigurationRepository, SystemConfigurationRepository>();
 builder.Services.AddTransient<ISurveyProcessedRepository, SurveyProcessedRepository>();
+builder.Services.AddTransient<ISurveyProcessedEmiliaRepository, SurveyProcessedEmiliaRepository>();
+builder.Services.AddTransient<ISurveyReportRepository, SurveyReportRepository>();
 // Business Layer
 builder.Services.AddTransient<ISurveyProcessBusiness, SurveyProcessBusiness>();
+builder.Services.AddTransient<ISurveyProcessEmiliaBusiness, SurveyProcessEmiliaBusiness>();
+builder.Services.AddTransient<ISurveyReportBusiness, SurveyReportBusiness>();
 
 
 var isService = WindowsServiceHelpers.IsWindowsService();

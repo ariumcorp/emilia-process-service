@@ -31,15 +31,27 @@ namespace Infrastructure.DataAccessLayer
 
         #region Methods
 
-        private SqlConnection OpenDbConnection()
+        private SqlConnection OpenDbConnection(string connectionName = DatabaseConnections.EmiliaML)
         {
-            var connectionString = _configuration.GetConnectionString("EmiliaDatabaseConnection");//_settingsService._applicationConfiguration.EmiliaDatabaseConnection;// _configuration.GetConnectionString("EmiliaDatabaseConnection");
+            var connectionString = _configuration.GetConnectionString(connectionName);
             if (string.IsNullOrEmpty(connectionString))
             {
-                throw new Exception("Database Connection String not configured, please verify and try again.");
+                throw new Exception($"Database Connection String '{connectionName}' not configured, please verify and try again.");
             }
 
             return new SqlConnection(connectionString);
+        }
+
+        /// <summary>
+        /// Executes the received SQL Query on the given connection (see <see cref="DatabaseConnections"/>)
+        /// and returns a List of type T
+        /// </summary>
+        public List<T> ExecuteQueryOn<T>(string connectionName, string sqlQuery, object? param = null)
+        {
+            using var connection = OpenDbConnection(connectionName);
+            connection.Open();
+
+            return connection.Query<T>(sqlQuery, param).ToList();
         }
 
         /// <summary>
