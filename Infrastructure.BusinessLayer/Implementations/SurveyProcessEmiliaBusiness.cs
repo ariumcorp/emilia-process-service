@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Infrastructure.BusinessLayer.Interfaces;
 using Infrastructure.DataAccessLayer;
 using Infrastructure.DataAccessLayer.Repositories.Interfaces;
@@ -34,19 +35,32 @@ namespace Infrastructure.BusinessLayer.Implementations
 
         public async Task ProcessedSurveyProcessedImg(CancellationToken ct)
         {
-            _logger.LogInformation("Start IMG survey processed (Emilia): {time}", DateTimeOffset.Now);
-
+            var cycle = Stopwatch.StartNew();
             var records = _surveyProcessedEmiliaRepository.GetSurveyProcessImgPending(_options.EmiliaBatchSize);
-            int processed = 0;
+            _logger.LogInformation("Emilia: {count} encuestas pendientes de subir fotos (consulta {ms} ms)",
+                records.Count, cycle.ElapsedMilliseconds);
+            if (records.Count == 0) return;
 
-            foreach (var item in records)
+            int processed = 0, failed = 0, totalImages = 0;
+            long totalBytes = 0;
+
+            for (int i = 0; i < records.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();
+                var item = records[i];
+                var sw = Stopwatch.StartNew();
                 try
                 {
-                    await UploadImages(item.SurveyProcessedGuid, ct);
+                    var stats = await UploadImages(item.SurveyProcessedGuid, ct);
                     _surveyProcessedEmiliaRepository.MarkProcessedSurveyProcessedImg(item.SurveyProcessedGuid);
                     processed++;
+                    totalImages += stats.Uploaded;
+                    totalBytes += stats.Bytes;
+
+                    _logger.LogInformation(
+                        "Emilia [{n}/{count}] encuesta {guid}: {uploaded}/{images} fotos subidas ({skipped} inválidas), {kb} KB en {ms} ms (lectura BD {readMs} ms, subida Blob {uploadMs} ms)",
+                        i + 1, records.Count, item.SurveyProcessedGuid, stats.Uploaded, stats.Total, stats.Skipped,
+                        stats.Bytes / 1024, sw.ElapsedMilliseconds, stats.ReadMs, stats.UploadMs);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -55,19 +69,29 @@ namespace Infrastructure.BusinessLayer.Implementations
                 catch (Exception ex)
                 {
                     // Falla de Blob (red, credenciales...): la encuesta queda pendiente y se reintenta en el siguiente ciclo.
-                    _logger.LogError(ex, "No se pudieron subir a Blob las fotos de la encuesta {guid}; queda pendiente", item.SurveyProcessedGuid);
+                    failed++;
+                    _logger.LogError(ex, "Emilia [{n}/{count}] no se pudieron subir a Blob las fotos de la encuesta {guid} tras {ms} ms; queda pendiente",
+                        i + 1, records.Count, item.SurveyProcessedGuid, sw.ElapsedMilliseconds);
                 }
             }
 
-            _logger.LogInformation("Finish IMG survey processed (Emilia): {time} ({processed}/{count} encuestas)",
-                DateTimeOffset.Now, processed, records.Count);
+            _logger.LogInformation(
+                "Emilia: fin del ciclo, {processed}/{count} encuestas procesadas, {failed} con error, {images} fotos, {mb:F1} MB en {sec:F1} s",
+                processed, records.Count, failed, totalImages, totalBytes / 1024d / 1024d, cycle.Elapsed.TotalSeconds);
         }
 
+        private sealed record UploadStats(int Total, int Uploaded, int Skipped, long Bytes, long ReadMs, long UploadMs);
+
         /// <summary>Sube las fotos a {EmiliaImagesBlobPrefix}/{guid}/img_{guid}_{idx}.ext (reemplaza si ya existen).</summary>
-        private async Task UploadImages(Guid guid, CancellationToken ct)
+        private async Task<UploadStats> UploadImages(Guid guid, CancellationToken ct)
         {
             var folder = $"{_options.EmiliaImagesBlobPrefix.Trim('/')}/{guid}";
+            var read = Stopwatch.StartNew();
             var images = _surveyProcessedEmiliaRepository.GetImgSurveyProcess(guid);
+            long readMs = read.ElapsedMilliseconds;
+
+            int uploaded = 0, skipped = 0;
+            long bytesTotal = 0, uploadMs = 0;
 
             for (int idx = 0; idx < images.Count; idx++)
             {
@@ -77,14 +101,21 @@ namespace Infrastructure.BusinessLayer.Implementations
                 // Imagen inválida o vacía: no tiene arreglo reintentando, se registra y se sigue.
                 if (!_imagesServices.TryGetImage(img.BinaryImage, img.Base64Image, out var bytes, out var ext, out var contentType, out var error))
                 {
+                    skipped++;
                     _logger.LogWarning("Error en imagen {idx} de {guid}: {error}", idx, guid, error);
                     continue;
                 }
 
                 var blobPath = $"{folder}/img_{guid}_{idx:D4}{ext}";
+                var sw = Stopwatch.StartNew();
                 await _blobStorageService.UploadAsync(blobPath, bytes!, contentType, ct);
-                _logger.LogDebug("Subida a Blob: {blob}", blobPath);
+                uploadMs += sw.ElapsedMilliseconds;
+                uploaded++;
+                bytesTotal += bytes!.Length;
+                _logger.LogDebug("Subida a Blob: {blob} ({kb} KB en {ms} ms)", blobPath, bytes.Length / 1024, sw.ElapsedMilliseconds);
             }
+
+            return new UploadStats(images.Count, uploaded, skipped, bytesTotal, readMs, uploadMs);
         }
     }
 }

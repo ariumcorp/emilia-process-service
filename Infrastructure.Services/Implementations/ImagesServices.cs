@@ -218,8 +218,20 @@ namespace Infrastructure.Services.Implementations
             using var codec = SKCodec.Create(data);
             if (codec is null) return null;
 
-            using var decoded = SKBitmap.Decode(codec);
-            if (decoded is null) return null;
+            // JPEG se puede decodificar directo a 1/2, 1/4 u 1/8 del tamaño: mucho más rápido que
+            // decodificar la foto completa (p. ej. 4000x3000) para luego reducirla a PhotoMaxPx.
+            var size = codec.Info.Size;
+            float desired = (float)maxDimension / Math.Max(size.Width, size.Height);
+            if (desired < 1f)
+            {
+                var scaled = codec.GetScaledDimensions(desired);
+                if (Math.Max(scaled.Width, scaled.Height) >= maxDimension) size = scaled; // nunca por debajo del destino
+            }
+
+            var alpha = codec.Info.AlphaType == SKAlphaType.Opaque ? SKAlphaType.Opaque : SKAlphaType.Premul;
+            using var decoded = new SKBitmap(new SKImageInfo(size.Width, size.Height, SKImageInfo.PlatformColorType, alpha));
+            var result = codec.GetPixels(decoded.Info, decoded.GetPixels());
+            if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput)) return null;
 
             using var oriented = ApplyOrientation(decoded, codec.EncodedOrigin);
 

@@ -16,6 +16,20 @@ namespace Infrastructure.Models
         public int Attempts { get; set; }
         public string? CreatedBy { get; set; }
         public DateTime? CreatedDatetime { get; set; }
+
+        /// <summary>
+        /// Máximo de encuestas que Emilia permite para esta solicitud (columna MaxSurveys de
+        /// cfg.proc_claim_srj_survey_report_job). Si viene NULL o en 0, se usa SurveyReport:MaxSurveys.
+        /// </summary>
+        public int? MaxSurveys { get; set; }
+    }
+
+    /// <summary>Solicitud que cfg.proc_expire_srj_survey_report_job acaba de pasar a EXPIRED.</summary>
+    public class ExpiredSurveyReportJob
+    {
+        public int Id { get; set; }
+        public string? CompanyCode { get; set; }
+        public string? BlobName { get; set; }
     }
 
     /// <summary>Foto de una encuesta para el reporte (base64 o binario).</summary>

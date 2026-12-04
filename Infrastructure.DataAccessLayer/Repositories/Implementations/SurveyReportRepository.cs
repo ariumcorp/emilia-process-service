@@ -17,12 +17,12 @@ namespace Infrastructure.DataAccessLayer.Repositories.Implementations
             _databaseService = databaseService;
         }
 
-        public SurveyReportJob? ClaimJob(int staleMinutes, int maxAttempts)
+        public List<SurveyReportJob> ClaimJob(int staleMinutes, int maxAttempts)
         {
-            var payload = JsonSerializer.Serialize(new { id = (int?)null, staleMinutes, maxAttempts });
+            var payload = JsonSerializer.Serialize(new { id = (int?)null, staleMinutes, maxAttempts, returnAbandoned = true });
             return _databaseService.ExecuteQueryOn<SurveyReportJob>(DatabaseConnections.Emilia,
                 "EXEC [cfg].[proc_claim_srj_survey_report_job] @payload_json = @payload",
-                new { payload }).FirstOrDefault();
+                new { payload });
         }
 
         public void UpdateProgress(int id, int total, int processed)
@@ -38,6 +38,14 @@ namespace Infrastructure.DataAccessLayer.Repositories.Implementations
             var payload = JsonSerializer.Serialize(new { id, status, blobName, fileName, rowCount, surveyCount, errorMessage });
             _databaseService.ExecuteQueryOn<dynamic>(DatabaseConnections.Emilia,
                 "EXEC [cfg].[proc_finish_srj_survey_report_job] @payload_json = @payload",
+                new { payload });
+        }
+
+        public List<ExpiredSurveyReportJob> ExpireJobs(int expireAfterDays)
+        {
+            var payload = JsonSerializer.Serialize(new { expireAfterDays });
+            return _databaseService.ExecuteQueryOn<ExpiredSurveyReportJob>(DatabaseConnections.Emilia,
+                "EXEC [cfg].[proc_expire_srj_survey_report_job] @payload_json = @payload",
                 new { payload });
         }
 

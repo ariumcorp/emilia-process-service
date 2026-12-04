@@ -4,8 +4,8 @@ namespace Infrastructure.Models
     /// Azure Blob Storage (sección "BlobStorage"), el mismo contenedor que usa admin-center-backend.
     /// Autenticación, se usa la primera definida:
     ///   (a) ConnectionString → Azurite local o cuenta con key.
-    ///   (b) AccountUrl       → Managed Identity / DefaultAzureCredential.
-    ///   (c) SasUrl           → SAS del contenedor (permisos racwdl).
+    ///   (b) SasUrl           → SAS del contenedor (permisos racwdl); en local, por user-secrets.
+    ///   (c) AccountUrl       → Managed Identity / DefaultAzureCredential (servidores).
     /// Las credenciales van en user-secrets / variables de entorno, no en appsettings.
     /// </summary>
     public class BlobStorageOptions

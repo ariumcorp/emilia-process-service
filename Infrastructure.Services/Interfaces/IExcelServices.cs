@@ -5,15 +5,13 @@ namespace Infrastructure.Services.Interfaces
     public interface IExcelServices
     {
         /// <summary>
-        /// Empieza el reporte Excel "Processed Surveys" para llenarlo por lotes (y así poder
-        /// informar el avance): hoja General con las columnas que devolvió el SP (traducidas al
-        /// idioma por defecto; las que empiezan con "_" se ocultan), las fotos al final de cada fila
-        /// y la fila "Total: N" al cerrar.
+        /// Empieza el reporte Excel "Processed Surveys" escribiéndolo en streaming sobre <paramref name="output"/>
+        /// (p. ej. el stream de subida a Azure Blob), para llenarlo por lotes sin cargarlo en memoria:
+        /// hoja General con las columnas que devolvió el SP (traducidas al idioma por defecto; las que
+        /// empiezan con "_" se ocultan), las fotos al final de cada fila y la fila "Total: N" al cerrar.
+        /// El stream no se cierra; quien lo abrió lo cierra después de <see cref="IProcessedSurveysWorkbook.Finish"/>.
         /// </summary>
-        public IProcessedSurveysWorkbook CreateProcessedSurveysWorkbook(Translator translator);
-
-        /// <summary>Atajo: arma el reporte completo de una vez.</summary>
-        public byte[] BuildProcessedSurveysWorkbook(List<SurveyProcessedXlsxRow> rows, Translator translator);
+        public IProcessedSurveysWorkbook CreateProcessedSurveysWorkbook(Translator translator, Stream output);
     }
 
     /// <summary>Reporte Excel en construcción.</summary>
@@ -22,10 +20,13 @@ namespace Infrastructure.Services.Interfaces
         /// <summary>Encuestas escritas hasta ahora.</summary>
         int RowCount { get; }
 
+        /// <summary>Fotos escritas hasta ahora.</summary>
+        int ImageCount { get; }
+
         /// <summary>Escribe un lote de encuestas (con sus fotos) al final de la hoja.</summary>
         void AddRows(IEnumerable<SurveyProcessedXlsxRow> rows);
 
-        /// <summary>Escribe encabezados y total, y devuelve el xlsx.</summary>
-        byte[] Finish();
+        /// <summary>Escribe encabezados, total y el resto del xlsx en el stream de salida.</summary>
+        void Finish();
     }
 }
