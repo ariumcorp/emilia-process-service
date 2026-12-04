@@ -12,5 +12,8 @@ namespace Infrastructure.Models
         public Guid SurveyProcessedGuid { get; set; }
         public string Base64Image { get; set; }
 
+        /// <summary>Solo en la BD Emilia: la foto puede venir en binario en lugar de base64.</summary>
+        public byte[]? BinaryImage { get; set; }
+
     }
 }
