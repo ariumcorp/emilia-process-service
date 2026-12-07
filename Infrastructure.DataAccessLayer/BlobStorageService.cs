@@ -20,10 +20,21 @@ namespace Infrastructure.DataAccessLayer
         {
             _options = options.Value;
             _logger = logger;
+
+            var blockMb = _options.UploadBlockSizeMB;
+            if (blockMb < MinBlockSizeMB || blockMb > MaxBlockSizeMB)
+            {
+                _logger.LogWarning("BlobStorage:UploadBlockSizeMB = {value} fuera de rango ({min}-{max}); se usa {default} MB",
+                    blockMb, MinBlockSizeMB, MaxBlockSizeMB, DefaultBlockSizeMB);
+                blockMb = DefaultBlockSizeMB;
+            }
+            _streamBlockSize = blockMb * 1024 * 1024;
         }
 
-        /// <summary>Tamaño de cada bloque al subir en streaming (también es lo que se guarda en memoria por bloque).</summary>
-        private const int StreamBlockSize = 8 * 1024 * 1024;
+        private const int DefaultBlockSizeMB = 16, MinBlockSizeMB = 4, MaxBlockSizeMB = 100;
+
+        /// <summary>Tamaño de cada bloque al subir en streaming (también es lo que se guarda en memoria por subida).</summary>
+        private readonly int _streamBlockSize;
         private static readonly TimeSpan ProgressLogInterval = TimeSpan.FromSeconds(10);
 
         public async Task<string> UploadAsync(string blobPath, byte[] data, string contentType, CancellationToken ct)
@@ -39,11 +50,11 @@ namespace Infrastructure.DataAccessLayer
         public async Task<Stream> OpenWriteAsync(string blobPath, string contentType, CancellationToken ct)
         {
             var blob = GetContainer().GetBlockBlobClient(blobPath);
-            _logger.LogInformation("Blob {blob}: subida en streaming iniciada (bloques de {mb} MB)", blobPath, StreamBlockSize / 1024 / 1024);
+            _logger.LogInformation("Blob {blob}: subida en streaming iniciada (bloques de {mb} MB)", blobPath, _streamBlockSize / 1024 / 1024);
             return await blob.OpenWriteAsync(overwrite: true, new BlockBlobOpenWriteOptions
             {
                 HttpHeaders = new BlobHttpHeaders { ContentType = contentType },
-                BufferSize = StreamBlockSize,
+                BufferSize = _streamBlockSize,
                 ProgressHandler = new UploadProgressLogger(_logger, blobPath, ProgressLogInterval),
             }, ct);
         }

@@ -328,8 +328,12 @@ namespace Infrastructure.BusinessLayer.Implementations
                 BytesWritten += buffer.Length;
             }
 
-            public override void Flush() => _inner.Flush();
-            public override Task FlushAsync(CancellationToken ct) => _inner.FlushAsync(ct);
+            // El stream de Azure sube (stage) un bloque por cada Flush, aunque el buffer no esté lleno, y un blob
+            // admite como máximo 50.000 bloques. ZipArchive hace Flush al cerrar cada entrada (una por foto), así que
+            // con muchas fotos se superaba el límite (BlockListTooLong). Se ignoran: los bloques se suben al llenarse
+            // el buffer y el último al cerrar el stream (DisposeAsync), que además confirma el blob.
+            public override void Flush() { }
+            public override Task FlushAsync(CancellationToken ct) => Task.CompletedTask;
             public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
             public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
             public override void SetLength(long value) => throw new NotSupportedException();
