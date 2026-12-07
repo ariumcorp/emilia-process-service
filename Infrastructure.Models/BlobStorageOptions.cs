@@ -16,5 +16,11 @@ namespace Infrastructure.Models
 
         /// <summary>Contenedor del ambiente: dev-emilia | qa-emilia | prod-emilia.</summary>
         public string Container { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Tamaño en MB de cada bloque al subir en streaming (los xlsx de reportes). Es también la memoria
+        /// que ocupa cada subida en curso. Rango válido 4–100; fuera de él se usa 16 y se avisa en el log.
+        /// </summary>
+        public int UploadBlockSizeMB { get; set; } = 16;
     }
 }
